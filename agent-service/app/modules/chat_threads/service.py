@@ -4,6 +4,7 @@ from langchain_core.messages import HumanMessage, AIMessage
 from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.infra.checkpoint_calls import checkpoint_call
 from app.modules.chat_threads.exceptions import ChatThreadNotFoundError
 from app.modules.chat_threads.models import ChatThread
 from app.modules.chat_threads.repository import ChatThreadRepository
@@ -55,7 +56,7 @@ class ChatThreadService:
             chat_thread = await self.repository.required_owner(user_id, thread_id)
             if not chat_thread:
                 raise ChatThreadNotFoundError()
-            await self.agent.checkpointer.adelete_thread(thread_id)
+            await checkpoint_call(self.agent.checkpointer.adelete_thread(str(thread_id)))
             await self.repository.delete(chat_thread)
 
     async def get_chat_history(
@@ -70,11 +71,11 @@ class ChatThreadService:
 
         config = {
             "configurable": {
-                "thread_id": thread_id
+                "thread_id": str(thread_id)
             }
         }
 
-        state_snapshot = await self.agent.aget_state(config)
+        state_snapshot = await checkpoint_call(self.agent.aget_state(config))
 
         messages = []
 
@@ -87,6 +88,9 @@ class ChatThreadService:
                 continue
             content = message.text
             if content:
-                messages.append(ChatMessageResponse(role=role, content=content))
+                messages.append(ChatMessageResponse(
+                    role=role, content=content,
+                    additional_info=message.additional_kwargs.get("additional_info") if role == "assistant" else None))
 
-        return ChatHistoryResponse(thread_id=thread_id, messages=messages)
+        return ChatHistoryResponse(thread_id=thread_id, messages=messages,
+                                   interrupt=state_snapshot.interrupts[0].value if state_snapshot.interrupts else None)

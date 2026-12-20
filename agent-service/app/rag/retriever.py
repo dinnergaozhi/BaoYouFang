@@ -1,7 +1,10 @@
 from langchain_milvus import Milvus
 from pymilvus import Function, FunctionType
+from pymilvus.exceptions import MilvusException
+from app.core.logging import get_logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.infra.rerank import native_rerank_url, rerank_candidates
 from app.core.config import settings
 from app.infra.database import AsyncSessionFactory
 from .repository import ParentChunkRepository
@@ -23,6 +26,13 @@ def create_cross_encoder_ranker(queries: list[str]):
     )
 
 
+def rrf_ranker():
+    return Function(
+        name="rrf", input_field_names=[], function_type=FunctionType.RERANK,
+        params={"reranker": "rrf", "k": 60},
+    )
+
+
 class ParentChunkRetriever:
     def __init__(
             self,
@@ -36,13 +46,22 @@ class ParentChunkRetriever:
             k : int,
             product_id: int,
     ):
-        child_chunks = await self.vector_store.asimilarity_search(
-            query,
-            k,
-            fetch_k=10,
-            expr=f"product_id == {product_id}",
-            reranker=create_cross_encoder_ranker([query])
-        )
+        async def search(ranker, count=k):
+            return await self.vector_store.asimilarity_search(
+                query, count, fetch_k=max(10, count), expr=f"product_id == {product_id}", reranker=ranker
+            )
+
+        if native_rerank_url(settings.rag.reranker_base_url):
+            candidates = await search(rrf_ranker(), max(10, k))
+            child_chunks = await rerank_candidates(query, candidates, k)
+        else:
+            try:
+                child_chunks = await search(create_cross_encoder_ranker([query]))
+            except MilvusException as exc:
+                if "401 Unauthorized" not in str(exc) or "InvalidApiKey" not in str(exc):
+                    raise
+                get_logger(__name__).warning("重排服务鉴权失败，本次检索改用 Milvus RRF")
+                child_chunks = await search(rrf_ranker())
 
         parent_ids = dict.fromkeys([
             child_chunk.metadata.get("parent_id")
@@ -67,14 +86,3 @@ class ParentChunkRetriever:
         ]
 
         return parent_chunks
-
-
-
-
-
-
-
-
-
-
-

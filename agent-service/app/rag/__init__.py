@@ -21,7 +21,7 @@ embeddings=OllamaEmbeddings(
 
 vector_store = Milvus(
     embedding_function=embeddings,
-    collection_name="insurance_collection",
+    collection_name=settings.rag.ollama_collection,
     builtin_function=BM25BuiltInFunction(analyzer_params={"type":"chinese"}),
     vector_field=["dense", "sparse"],
     connection_args={"uri":settings.rag.milvus_url},

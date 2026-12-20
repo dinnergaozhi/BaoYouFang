@@ -16,11 +16,15 @@ def get_chat_service(
     agent = http_request.app.state.agent
     return ChatService(agent, session)
 
-@router.post("", response_class=EventSourceResponse)
-async def chat(
+async def prepare_chat(
         user: CurrentUser,
         request: ChatRequest,
         service: ChatService = Depends(get_chat_service)
 ):
-    async for event in service.chat(request, user.id):
+    return await service.prepare(request, user.id)
+
+
+@router.post("", response_class=EventSourceResponse)
+async def chat(stream=Depends(prepare_chat)):
+    async for event in stream:
         yield event

@@ -29,8 +29,10 @@ class ChatMessageResponse(BaseSchema):
     """历史消息"""
     role: Literal["user", "assistant"]
     content: str
+    additional_info: dict | None = None
 
 class ChatHistoryResponse(BaseSchema):
     """会话历史响应模型"""
     thread_id: UUID
     messages: list[ChatMessageResponse]
+    interrupt: dict | None = None

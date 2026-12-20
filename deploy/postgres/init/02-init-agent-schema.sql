@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS parent_chunks (
     id UUID PRIMARY KEY,
     product_id BIGINT NOT NULL,
     clause_name VARCHAR(300) NOT NULL,
+    version VARCHAR(64),
     section_path TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
     content TEXT NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP

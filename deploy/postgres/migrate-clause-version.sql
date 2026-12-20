@@ -1,0 +1,1 @@
+ALTER TABLE parent_chunks ADD COLUMN IF NOT EXISTS version VARCHAR(64);
