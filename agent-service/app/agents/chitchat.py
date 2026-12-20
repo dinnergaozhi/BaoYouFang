@@ -5,12 +5,6 @@ from langgraph.graph import StateGraph
 
 from app.agents.schemas import InsuranceAgentState
 from app.core.config import settings
-from app.core.logging import get_logger
-
-logger = get_logger(__name__)
-
-class ChitchatState(InsuranceAgentState):
-    chitchat_count: int
 
 MAX_COUNT = 3
 
@@ -38,41 +32,41 @@ class ChitChatWorkflow:
             }
         )
 
-    def chitchat(self, state: ChitchatState):
+    async def chitchat(self, state: InsuranceAgentState):
         previous_workflow = state.get("previous_workflow")
-        chitchat_cnt = state.get("chitchat_count", 0) + 1
 
-        if previous_workflow != "chitchat":
-            chitchat_cnt = 0
+        count = (
+            state.get("chitchat_count", 0)
+            if previous_workflow == "chitchat"
+            else 0
+        )
 
-        if chitchat_cnt >= MAX_COUNT:
+        if count >= MAX_COUNT:
             return {
                 "messages": [
-                    AIMessage("我主要协助处理保险产品、投保和理赔咨询，请告诉我想办理或了解的事项。")
-                ]
+                    AIMessage("我主要协助处理保险相关问题，请问您想了解什么？")
+                ],
+                "chitchat_count": count,
             }
-        logger.info(f"当前闲聊次数：{chitchat_cnt}")
 
-        response = self.model.invoke(
-            [
-                SystemMessage(SYSTEM_PROMPT),
-            ] + state.get("messages"),
+        response = await self.model.ainvoke(
+            [SystemMessage(SYSTEM_PROMPT)] + state["messages"]
         )
 
         return {
             "messages": [response],
-            "chitchat_count": chitchat_cnt+1,
+            "chitchat_count": count + 1,
         }
 
     def build_chitchat_graph(self):
-        builder = StateGraph(ChitchatState)
+        builder = StateGraph(InsuranceAgentState)
 
         builder.add_node("chitchat", self.chitchat)
 
         builder.add_edge(START, "chitchat")
         builder.add_edge("chitchat", END)
 
-        return builder.compile(checkpointer=True)
+        return builder.compile(checkpointer=None)
 
 def init_chitchat_agent():
     return ChitChatWorkflow().build_chitchat_graph()

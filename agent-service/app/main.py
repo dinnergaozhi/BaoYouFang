@@ -1,10 +1,17 @@
 from contextlib import asynccontextmanager
 import sys
 
+from psycopg import Error as PsycopgError
 from app.core.config import settings
 from app.core.logging import configure_logging,get_logger
 
-from fastapi import FastAPI
+import asyncio
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+from psycopg_pool import PoolTimeout
+from app.core.exceptions import ApplicationError
+from app.modules.plans import router as plans_router
 
 
 
@@ -19,7 +26,7 @@ async def lifespan(app: FastAPI):
     logger.info("项目运行中，正在初始化")
     from app.infra.database import check_database, close_database
     from app.infra.checkpointer import init_checkpointer, close_checkpointer
-    from app.agents.insurance_advisor import init_insurance_advisor
+    from app.agents.orchestrator import init_insurance_agent
     from app.rag import close_rag
 
     try:
@@ -28,10 +35,11 @@ async def lifespan(app: FastAPI):
         # 2.初始化Checkpointer
         check_point=await init_checkpointer()
         # 3.初始化Agent，保存在全局State。进入Fastapi的请求都能共享Agent
-        app.state.agent=await init_insurance_advisor(check_point)
+        app.state.agent=await init_insurance_agent(check_point)
 
         yield
     finally:
+        app.state.agent = None
         logger.info("应用关闭中……")
         # 关闭RAG
         close_rag()
@@ -55,11 +63,45 @@ app.include_router(products_router)
 app.include_router(chat_threads_router)
 app.include_router(user_router)
 app.include_router(chat_router)
+app.include_router(plans_router)
+
+
+@app.exception_handler(ApplicationError)
+async def business_error(request: Request, exc: ApplicationError):
+    return JSONResponse({"code": exc.code, "detail": exc.message}, status_code=exc.status_code)
+
+
+async def unavailable(request: Request | None, exc: Exception):
+    logger.error("Dependency failure: %s", type(exc).__name__)
+    return JSONResponse({"code": "SERVICE_UNAVAILABLE", "detail": "数据服务暂不可用，请稍后重试"}, status_code=503)
+
+
+for error in (SQLAlchemyError, PsycopgError, PoolTimeout, OSError, asyncio.TimeoutError):
+    app.add_exception_handler(error, unavailable)
+
+
+async def probe():
+    from app.infra.database import check_database
+    from app.infra.checkpointer import checkpointer_pool
+    await check_database()
+    async with checkpointer_pool.connection() as conn:
+        await conn.execute("SELECT 1")
+
+
+@app.get("/ready")
+async def ready():
+    try:
+        if getattr(app.state, "agent", None) is None:
+            raise RuntimeError("agent")
+        await asyncio.wait_for(probe(), timeout=3)
+    except Exception as exc:
+        return await unavailable(None, exc)
+    return {"status": "ready"}
+
 
 # 测试接口，健康检查
 @app.get("/health",summary="健康检测端口")
 async def healthy()->dict[str,str]:
-    logger.info("健康检测接口调用")
     return {"status":"OK"}
 
 if __name__ == "__main__":

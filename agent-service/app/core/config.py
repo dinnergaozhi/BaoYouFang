@@ -22,6 +22,7 @@ class JWTSettings(EnvSettings):
     refresh_token_expire_days: int = 7
 
 class RAGSettings(EnvSettings):
+    ollama_collection: str = Field(default="insurance_collection_ollama", alias="OLLAMA_COLLECTION")
     """RAG相关配置"""
     mineru_token: str = Field(alias="MINERU_TOKEN")
     milvus_host: str = Field(alias="MILVUS_HOST", default="localhost")
@@ -64,7 +65,7 @@ class AppSettings(EnvSettings):
     name: str = Field(alias="APP_NAME")
     host: str = Field(alias="APP_HOST", default="127.0.0.1")
     port: int = Field(alias="APP_PORT", default=8001)
-    debug: bool = Field(alias="APP_DEBUG", default=True, description="是否开启FastAPI的DEBUG模式")
+    debug: bool = Field(alias="APP_DEBUG", default=False, description="是否开启FastAPI的DEBUG模式")
 
 class DatabaseSettings(EnvSettings):
     """数据库相关配置"""

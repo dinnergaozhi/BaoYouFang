@@ -20,6 +20,8 @@ class ParentChunk(Base, CreateAtMixin):
 
     clause_name: Mapped[str] = mapped_column(String(300))
 
+    version: Mapped[str | None] = mapped_column(String(64))
+
     section_path: Mapped[list[str]] = mapped_column(
         ARRAY(Text),
         default=list,

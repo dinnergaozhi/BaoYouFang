@@ -5,8 +5,8 @@ from langchain.tools import tool
 
 from app.infra.database import AsyncSessionFactory
 from app.modules.product.models import Product
+from app.modules.product.resolver import ProductResolver
 from app.modules.product.service import ProductService
-from app.rag.models import ParentChunk
 
 
 @tool
@@ -33,36 +33,23 @@ async def query_candidate_products(
 @tool
 async def retrieve_insurance_clause(
         query: str,
-        k: int,
-        product_id: int,
+        product_name: str,
+        k: int = 5,
 ):
-    """查询指定保险产品的条款内容
+    """按产品名称查询条款，工具自动解析产品编号。不要猜编号或向用户索要编号。
+    ambiguous 时列出 candidates 追问版本，not_found 时请用户核对全名。没有条款证据时不得编造。
 
     Args:
         query: 需要从保险条款中查询的问题
+        product_name: 从用户或对话历史提取的产品名，保留年份和版本，不要传整句问题或自行添加版本
         k: 返回的文档的数量
-        product_id: 保险产品ID
     """
-    from app.rag import retriever
+    async with AsyncSessionFactory() as session:
+        products = await ProductService(session).list_products()
+        resolution = ProductResolver(products).resolve(product_name)
+    if resolution.product_id is None:
+        return {"status": resolution.status, "candidates": list(resolution.candidates)}
 
-    chunks: list[ParentChunk] = await retriever.retrieve(query, k, product_id)
-
-    results = [
-        f"section_path: {chunk.section_path}\n content: {chunk.content}"
-        for chunk in chunks
-    ]
-
-    return results
-
-
-
-
-
-
-
-
-
-
-
-
-
+    from app.agents.evidence import collect
+    product = next(p for p in products if p.id == resolution.product_id)
+    return await collect(query, k, product.id, product.clause_name)

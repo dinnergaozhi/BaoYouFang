@@ -13,7 +13,7 @@ from app.modules.product.service import ProductService
 
 logger = get_logger(__name__)
 EMBEDDING_MODEL = "qwen3-embedding:0.6b"
-COLLECTION_NAME = "insurance_collection_ollama"
+COLLECTION_NAME = settings.rag.ollama_collection
 
 
 async def main() -> None:

@@ -1,0 +1,98 @@
+{
+  "1": {
+    "name": "达尔文宝贝计划12号",
+    "category": "critical_illness",
+    "min_premium": 285.3,
+    "pdf": "信美相互星辰守护B款少儿重疾险条款.pdf",
+    "version": "18982798893e778becbd5e2d6b6329c7fb1272102b8fde3b8020e56bcfb4fdfb",
+    "document_product": "鹤栖幼芽重大疾病保险"
+  },
+  "2": {
+    "name": "达尔文12号重大疾病保险",
+    "category": "critical_illness",
+    "min_premium": 561.0,
+    "pdf": "复星联合优选K重疾险(达尔文12号)条款.pdf",
+    "version": "7d1bac18192e09c26f6a9a67d4b36eaf3739627bd77734c74405025004bfa5b0",
+    "document_product": "澄岫望峪重大疾病保险"
+  },
+  "3": {
+    "name": "复星联合医联有盟重疾险",
+    "category": "critical_illness",
+    "min_premium": 3185.0,
+    "pdf": "复星联合医联有盟重疾险条款.pdf",
+    "version": "c89ebb658f0df3662a7167c9069ca5ccf2878eb9e9547c46ae7b003852e0074b",
+    "document_product": "岑桥双护重大疾病保险"
+  },
+  "4": {
+    "name": "复星联合星相守2号长期医疗险（个人版）",
+    "category": "medical",
+    "min_premium": 148.0,
+    "pdf": "复星联合优选二号长期住院医疗险(星相守2号)条款.pdf",
+    "version": "e8e85c730beb1fb2e7d3197ff0d0264c14a61e754cdd4447014c7ce1ae6e6582",
+    "document_product": "溪序康桥首投计划住院医疗费用保险"
+  },
+  "5": {
+    "name": "复星联合星相守2号长期医疗险（转保版）",
+    "category": "medical",
+    "min_premium": 180.0,
+    "pdf": "复星联合优选二号长期住院医疗险(星相守2号)条款.pdf",
+    "version": "e8e85c730beb1fb2e7d3197ff0d0264c14a61e754cdd4447014c7ce1ae6e6582",
+    "document_product": "溪序康桥转入计划住院医疗费用保险"
+  },
+  "6": {
+    "name": "众安尊享e生百万医疗险2026版",
+    "category": "medical",
+    "min_premium": 255.0,
+    "pdf": "众安尊享e生百万医疗险2026版条款.pdf",
+    "version": "ad66c1a6ca7be183d3775798304086d68ef3fa9610a457c35dea30dc93131a9d",
+    "document_product": "雁泽全程住院医疗费用保险"
+  },
+  "7": {
+    "name": "中英人寿福满佳C款（悦享版）",
+    "category": "life",
+    "min_premium": 10000.0,
+    "pdf": "中英人寿福满佳C款(悦享版)终身寿险分红型条款.pdf",
+    "version": "de97e67209078c6fe753241482c208b1fcaa11a14aba6747d4cfbe5752bc40a1",
+    "document_product": "映檀传家悦享计划终身寿险（模拟分红型）"
+  },
+  "8": {
+    "name": "太保福有余2025",
+    "category": "life",
+    "min_premium": 5000.0,
+    "pdf": "太平洋福有余2025终身寿险分红型条款.pdf",
+    "version": "98bd435d59c3aba8523e80dd4c7fa1b8d1d93fcef03ade940ea5faf843a03343",
+    "document_product": "榆珀长青终身寿险（模拟分红型）"
+  },
+  "9": {
+    "name": "新华人寿E增福优享版",
+    "category": "life",
+    "min_premium": 10000.0,
+    "pdf": "新华人寿E增福优享版终身寿险互联网条款.pdf",
+    "version": "e302c46e21e08b6d5ceb808769965ff8c2aa155c96248a1140cb947312b6d5b5",
+    "document_product": "砚泉云契终身寿险"
+  },
+  "10": {
+    "name": "太平洋小蜜蜂6号综合意外险",
+    "category": "accident",
+    "min_premium": 136.0,
+    "pdf": "太平洋小蜜蜂6号综合意外险条款.pdf",
+    "version": "af00b803e14671f26f2e5465b5e3647857091af48bb7f859507032b053ec426c",
+    "document_product": "槐汀行旅基础计划综合意外伤害保险"
+  },
+  "11": {
+    "name": "太平洋小蜜蜂6号玫瑰版综合意外险",
+    "category": "accident",
+    "min_premium": 169.0,
+    "pdf": "太平洋小蜜蜂6号综合意外险条款.pdf",
+    "version": "af00b803e14671f26f2e5465b5e3647857091af48bb7f859507032b053ec426c",
+    "document_product": "槐汀行旅夜归计划综合意外伤害保险"
+  },
+  "12": {
+    "name": "人保小学童2号Pro学平险",
+    "category": "accident",
+    "min_premium": 240.0,
+    "pdf": "人保小学童2号Pro学平险学生幼儿意外伤害条款.pdf",
+    "version": "93f33d06509cab7e4af8c25f58e4b9ae56c00e522a7fe9b9c5ba6fd455b02aeb",
+    "document_product": "竹湾学行综合意外伤害保险"
+  }
+}
