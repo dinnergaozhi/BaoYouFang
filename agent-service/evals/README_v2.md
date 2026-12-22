@@ -43,6 +43,7 @@ $factory = "app.agents.workflows.graph_e11:init_e11"
 | E1.2 | app.agents.workflows.graph_e12:init_e12 |
 | E1.2.1 | app.agents.workflows.graph_e121:init_e121 |
 | E2 | app.agents.workflows.graph_e2:init_e2 |
+| E2.1 | app.agents.workflows.graph_e21:init_e21 |
 
 评测默认工厂为 B，已包含产品解析器。复现 A 需另行加载原始按 ID 调用工具的工厂。各组使用同一版 runner 和数据，记录代码版本和实际服务配置。
 
@@ -111,6 +112,8 @@ E1.2.1 保持显式选择，E1.2 仍使用 graph_e12:init_e12。两组均依赖�
 
 ## E2 历史条款证据复用
 
+FastAPI 演示支持 [AGENT_WORKFLOW 配置](../../README.md#切换演示工作流)。该配置仅选择后端工作流，评测仍需显式传入对应的 `--factory`。演示环境额外启用方案确认节点，评测图保留原有入口。
+
 直接对照组为 E1.2.1，使用同一个 insurance_v2 面板、产品目录、文档及模型配置。
 
 ```powershell
@@ -150,3 +153,38 @@ E2 保留 E1.2.1 的路由、目录解析、检索工具、回答提示和引用
 36 个复用目标中，34 个初步匹配，2 个因证据不足回退，另 2 个因主题重合度低直接重查。最终复用的 32 轮均通过语义判定。业务模型多调用 3 次，来自额外的 1 次路由重试和 2 次回退生成。专项检索调用减少 21.33%，Token 减少 9.93%，中位耗时上升。单次专项结果受题型分布与服务延迟影响，不能直接外推到全量流量。
 
 运行编号为 E1.2.1 `66f8363ad9df49d38143afc7e885a87f` 和 E2 `7eb3c582e259415e91d0a6aa2df657df`。
+
+## E2.1 条款回答生成
+
+演示环境在 `agent-service/.env` 设置 `AGENT_WORKFLOW=e2.1` 并重启 FastAPI。访问 `/ready` 核对 workflow。改为 `e2` 可以复现此前的演示工作流，未配置时默认使用 D1。
+
+E2.1 运行 `72c083c5d67540d28cb7f98bb829fdfa` 与 E2 使用相同的 72 个会话和裁判配置。下表保留原始评分，未对有争议的裁判结论改分。
+
+| 专项指标 | E2 | E2.1 |
+|---|---:|---:|
+| 语义通过 | 144/156 | 149/156 |
+| 有效联合通过 | 143/156 | 148/156 |
+| 正例最终证据不足 | 7/138 | 0/138 |
+| 最终空输出 / 校验拒绝 | 1 / 1 | 0 / 0 |
+| 核验复用 / 必要重查 | 32/36、42/42 | 34/36、42/42 |
+| 检索工具调用 / 模型调用 | 118 / 318 | 116 / 315 |
+| 总 Token | 584,926 | 539,567 |
+| 平均耗时 / P95（秒） | 4.788 / 7.135 | 4.430 / 7.216 |
+
+E2.1 有一次引用校验失败经修复后通过，消耗 2,875 Token。本轮没有触发空输出修复。专项结果仅代表单次测试。
+
+以 E2 为基线，沿用路由、产品解析、历史片段筛选、版本检查、检索、补检和复用失败回退。仅替换条款回答生成器。建议先运行相同的 e2 面板，使用相同模型、索引、裁判和数据版本。
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+$factory = "app.agents.workflows.graph_e21:init_e21"
+& $py agent-service/evals/runner.py --dataset insurance_v2 --panel e2 --factory $factory --dry-run
+& $py agent-service/evals/runner.py --dataset insurance_v2 --panel e2 --factory $factory
+& $py agent-service/evals/judge.py <E2.1运行编号>
+```
+
+- **目录与证据**。核对片段产品 ID、绑定文件、一致的版本、片段标识和原文。商城名可以不同于条款标题，正文中的适用计划、限制和例外仍须遵守。规则咨询无需补充个案信息。缺少直接依据时保留拒答。
+- **引用**。发给模型的片段使用本轮短标签 S1、S2 等。仅移除与声明来源一致的尾部重复标签。生成器映射回原始 source_id，再执行原有引用及赔付校验。最终 clause_sources 保留原片段和版本。标签有效性不能证明陈述内容准确，仍需语义评测。
+- **回退与成本**。历史复用失败仍走 E2 的一次新检索。新检索生成为空、结构解析失败或校验拒绝时，最多用同一批证据再生成一次。明确证据不足、绑定异常或服务异常不触发这次修复。修复不新增检索，可能增加一次模型调用。中间回复不进入会话。
+- **诊断**。逐轮 answer_trace 记录 reused、repair、status、binding_ok。summary.json 的 answer_generation 统计各次非修复生成的状态（复用后回退可有两次）、绑定失败、修复次数、修复后通过引用校验次数和有用量记录的平均修复 Token。answer_status_counts 只看最终状态。
+- **对照**。answer_quality 按已产生回答状态的有原文正例和无依据负例拆分。E2 原始日志离线统计中，positive_insufficient 为 7/138，negative_insufficient 为 11/12，negative_cited 为 1/12。正例拒答可能源于检索缺失，须结合 quote_hit、evidence_reused 和裁判结果核对。关注正例拒答、empty_output、validation_rejected 是否减少，同时比较负例、有效联合通过率、复用率、重查率、调用次数与 Token。旧日志没有 E2.1 的修复轨迹。

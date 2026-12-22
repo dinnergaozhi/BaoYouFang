@@ -28,13 +28,14 @@ E11 = "app.agents.workflows.graph_e11:init_e11"
 E12 = "app.agents.workflows.graph_e12:init_e12"
 E121 = "app.agents.workflows.graph_e121:init_e121"
 E2 = "app.agents.workflows.graph_e2:init_e2"
-ROUTED = (D2, E1, E11, E12, E121, E2)
+E21 = "app.agents.workflows.graph_e21:init_e21"
+ROUTED = (D2, E1, E11, E12, E121, E2, E21)
 SCORING_V2 = "history_v2_chunk_match"
 ROUTE_FIELDS = ("active_workflow", "previous_workflow", "route_source", "route_error",
                 "predicted_intent", "raw_intent", "risks", "raw_risks",
                 "clause_status", "clause_product_id", "search_terms", "search_stats",
                 "product_relation", "resolution_source", "route_trace", "answer_status",
-                "reuse_reason", "reuse_source_turn", "reuse_fallback")
+                "reuse_reason", "reuse_source_turn", "reuse_fallback", "answer_trace")
 
 
 def clause_result(call):
@@ -180,6 +181,8 @@ async def invoke(agent, row, timeout):
                         row["first_text_ms"] = elapsed()
                 elif kind == "on_chat_model_end":
                     row["usage"].append(getattr(out, "usage_metadata", None))
+                    if "e21_repair" in event.get("tags", []):
+                        row["answer_repair_tokens"] = (row["usage"][-1] or {}).get("total_tokens")
                     if "d2_router" in event.get("tags", []):
                         tokens = (row["usage"][-1] or {}).get("total_tokens")
                         previous = row.get("router_tokens", 0)
@@ -187,8 +190,8 @@ async def invoke(agent, row, timeout):
                                                 and tokens is not None else None)
                         if "route_retry" in event.get("tags", []):
                             row["route_retry_tokens"] = tokens
-                elif (kind == "on_chain_end" and event["name"] in ("resolve_product", "retrieve", "check_memory")
-                      and isinstance(out, dict) and ("clause_status" in out or "reuse_reason" in out)):
+                elif (kind == "on_chain_end" and event["name"] in ("resolve_product", "retrieve", "check_memory", "answer")
+                      and isinstance(out, dict) and ("clause_status" in out or "reuse_reason" in out or "answer_trace" in out)):
                     row.update({k: out[k] for k in ROUTE_FIELDS if k in out})
                 elif (kind == "on_chain_end" and event["name"] == "route"
                       and isinstance(out, dict) and "predicted_intent" in out):
@@ -277,6 +280,24 @@ def summarize(rows):
                                 for issue in err["issues"]),
         )
         metrics["answer_status_counts"] = Counter(r["answer_status"] for r in rows if r.get("answer_status"))
+        answered = [r for r in rows if r.get("answer_status")]
+        positive = [r for r in answered if r.get("quote_hit") is not None]
+        negative = [r for r in answered if r.get("absent_term")]
+        metrics["answer_quality"] = dict(
+            positive_turns=len(positive), negative_turns=len(negative),
+            positive_insufficient=sum(r["answer_status"] == "model_insufficient" for r in positive),
+            negative_insufficient=sum(r["answer_status"] == "model_insufficient" for r in negative),
+            negative_cited=sum(r["answer_status"] == "cited" for r in negative),
+        )
+    if any("answer_trace" in r for r in rows):
+        attempts = [a for r in rows for a in r.get("answer_trace", [])]
+        repairs = [a for a in attempts if a["repair"]]
+        metrics["answer_generation"] = dict(
+            initial_status_counts=Counter(a["status"] for a in attempts if not a["repair"]),
+            binding_failures=sum(not a["binding_ok"] for a in attempts),
+            repairs=len(repairs), repaired_cited=sum(a["status"] == "cited" for a in repairs),
+            repair_tokens_mean=mean(r.get("answer_repair_tokens") for r in rows),
+        )
     if any("clause_status" in r for r in rows):
         required = [r for r in rows if r.get("expected_intent") == "clause_query"]
         matched = [r for r in rows if r.get("clause_product_id") is not None]

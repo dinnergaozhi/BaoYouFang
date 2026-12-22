@@ -20,13 +20,25 @@ configure_logging(settings.logging.level)
 # 获取日志记录器
 logger=get_logger(__name__)
 
+async def init_workflow(version, checkpointer):
+    if version == "d1":
+        from app.agents.orchestrator import init_insurance_agent
+        return await init_insurance_agent(checkpointer)
+    if version == "e2":
+        from app.agents.workflows.graph_e2 import init_e2
+        return await init_e2(checkpointer, enable_plans=True)
+    if version == "e2.1":
+        from app.agents.workflows.graph_e21 import init_e21
+        return await init_e21(checkpointer, enable_plans=True)
+    raise ValueError(f"未知工作流版本 {version}")
+
+
 # 初始化生命周期钩子
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("项目运行中，正在初始化")
     from app.infra.database import check_database, close_database
     from app.infra.checkpointer import init_checkpointer, close_checkpointer
-    from app.agents.orchestrator import init_insurance_agent
     from app.rag import close_rag
 
     try:
@@ -35,7 +47,8 @@ async def lifespan(app: FastAPI):
         # 2.初始化Checkpointer
         check_point=await init_checkpointer()
         # 3.初始化Agent，保存在全局State。进入Fastapi的请求都能共享Agent
-        app.state.agent=await init_insurance_agent(check_point)
+        app.state.agent = await init_workflow(settings.app.workflow, check_point)
+        logger.info("保险顾问工作流初始化成功", workflow=settings.app.workflow)
 
         yield
     finally:
@@ -96,7 +109,7 @@ async def ready():
         await asyncio.wait_for(probe(), timeout=3)
     except Exception as exc:
         return await unavailable(None, exc)
-    return {"status": "ready"}
+    return {"status": "ready", "workflow": settings.app.workflow}
 
 
 # 测试接口，健康检查
