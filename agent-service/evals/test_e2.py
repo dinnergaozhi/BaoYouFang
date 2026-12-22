@@ -56,8 +56,23 @@ class E2Tests(unittest.IsolatedAsyncioTestCase):
             retriever=SimpleNamespace(retrieve=self.fetch))}))
         self.enterContext(patch.object(clause_e1, "catalog", AsyncMock(return_value=products)))
         self.enterContext(patch("app.agents.evidence.document_version", side_effect=lambda _: self.version))
-        with patch.object(graph_e2, "init_chat_model", return_value=Fake(responses=[AIMessage(content="ok")])):
+        self.model = Fake(responses=[AIMessage(content="ok")])
+        with patch.object(graph_e2, "init_chat_model", return_value=self.model):
             self.graph = await graph_e2.init_e2(InMemorySaver())
+
+    async def test_demo_stream_includes_sources_and_reuses_history(self):
+        from app.main import init_workflow
+        from app.modules.chat.service import ChatService
+        with patch.object(graph_e2, "init_chat_model", return_value=self.model):
+            agent = await init_workflow("e2", InMemorySaver())
+        service = ChatService(agent, None)
+        config = {"configurable": {"thread_id": "demo", "user_id": 1}}
+        for question in ("太保福有余2025等待期", "复述等待期"):
+            data = {"messages": [HumanMessage(question)], "draft": None}
+            events = [event async for event in service.stream(data, config)]
+            self.assertEqual([e.event for e in events], ["message", "additional_info", "done"])
+            self.assertIn(events[1].data["clause_sources"][0]["source_id"], events[0].data)
+        self.assertEqual(self.fetch.await_count, 1)
 
     async def send(self, text, thread="main"):
         return await self.graph.ainvoke({"messages": [HumanMessage(text)]},

@@ -11,6 +11,7 @@ from .graph_e1 import build_graph
 
 
 class MemoryState(graph_e121.E121State, total=False):
+    draft: dict | None
     previous_product_id: int | None
     evidence_turn: int
     evidence_memory: list[memory.EvidenceRecord]
@@ -86,7 +87,11 @@ async def search(state: ClauseState):
     return {**result, "evidence_memory": records[-memory.MAX_PRODUCTS:]}
 
 
-async def init_e2(checkpointer):
+async def init_e2(checkpointer, *, enable_plans=False):
+    return build_e2(checkpointer, enable_plans=enable_plans)
+
+
+def build_e2(checkpointer, *, generate=None, outer=MemoryState, inner=ClauseState, enable_plans=False):
     model = init_chat_model(settings.llm.chat_model, api_key=settings.llm.api_key,
                             extra_body={"thinking": {"type": "disabled"}})
     classify = router_e121.make_router(model)
@@ -97,11 +102,13 @@ async def init_e2(checkpointer):
         records = [r for r in state.get("evidence_memory", [])
                    if 0 < turn - r["turn"] <= memory.MAX_AGE]
         selected = state.get("product_memory", {}).get("selected") or {}
-        return {**decision, "previous_product_id": selected.get("id"),
+        return {**decision, **({"answer_trace": []} if generate is not None else {}),
+                "previous_product_id": selected.get("id"),
                 "evidence_turn": turn, "evidence_memory": records,
                 "reuse_reason": None, "reuse_source_turn": None, "reuse_fallback": None}
 
-    clauses = clause_e1.clause_graph(model, state_schema=ClauseState, search=search,
+    clauses = clause_e1.clause_graph(model, state_schema=inner, search=search, generate=generate,
                                      resolve=graph_e121.resolve, trace_answer=True,
                                      check_memory=check_memory)
-    return build_graph(checkpointer, model, route, MemoryState, graph_e11.DisplayMemory(), clauses)
+    return build_graph(checkpointer, model, route, outer, graph_e11.DisplayMemory(), clauses,
+                       enable_plans=enable_plans)

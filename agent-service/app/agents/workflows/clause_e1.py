@@ -149,7 +149,7 @@ PROMPT = """你是保险条款顾问。只依据本轮提供的同款产品条�
 
 
 def clause_graph(model, *, state_schema=ClauseState, search=retrieve, resolve=resolve_product,
-                 trace_answer=False, check_memory=None):
+                 trace_answer=False, check_memory=None, generate=None):
     def completed(response, status):
         return {**response, "evidence": [], **({"answer_status": status} if trace_answer else {})}
 
@@ -160,6 +160,9 @@ def clause_graph(model, *, state_schema=ClauseState, search=retrieve, resolve=re
         if missing:
             return completed(reply("未能同时核实相关条款，还缺少" + "、".join(missing) +
                                    "。无法判断是否赔付，请核对保单版本和出险情形。"), "missing_facets")
+        if generate is not None:
+            response, status = await generate(model, state, payout)
+            return completed(response, status)
         payload = {"产品": state["clause_name"], "风险": state.get("risks", []),
                    "问题": state["retrieval_query"], "本轮条款": evidence}
         try:
@@ -184,7 +187,8 @@ def clause_graph(model, *, state_schema=ClauseState, search=retrieve, resolve=re
                 "missing_facets", "model_insufficient", "validation_rejected", "empty_output"):
             # Do not append an interim refusal to the conversation. A fresh search
             # replaces the reused status and cannot enter this branch a second time.
-            return {"clause_status": "refresh_needed", "answer_status": None,
+            return {**({"answer_trace": result["answer_trace"]} if "answer_trace" in result else {}),
+                    "clause_status": "refresh_needed", "answer_status": None,
                     "reuse_fallback": result["answer_status"], "evidence": []}
         return result
 

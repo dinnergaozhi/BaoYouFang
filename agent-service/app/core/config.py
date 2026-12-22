@@ -1,7 +1,9 @@
 import os
 from pathlib import Path
 
-from pydantic import Field, computed_field, PostgresDsn
+from typing import Literal
+
+from pydantic import Field, computed_field, field_validator, PostgresDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # 以当前文件为基准，向上找2级父目录
@@ -63,6 +65,13 @@ class RAGSettings(EnvSettings):
 class AppSettings(EnvSettings):
     """应用相关配置"""
     name: str = Field(alias="APP_NAME")
+    workflow: Literal["d1", "e2", "e2.1"] = Field(default="d1", alias="AGENT_WORKFLOW")
+
+    @field_validator("workflow", mode="before")
+    @classmethod
+    def normalize_workflow(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
+
     host: str = Field(alias="APP_HOST", default="127.0.0.1")
     port: int = Field(alias="APP_PORT", default=8001)
     debug: bool = Field(alias="APP_DEBUG", default=False, description="是否开启FastAPI的DEBUG模式")

@@ -26,7 +26,7 @@ async def init_e1(checkpointer):
     return build_graph(checkpointer, model, classify, E1State, RoutedMemory(), clause_graph(model))
 
 
-def build_graph(checkpointer, model, classify, state_schema, middleware, clauses):
+def build_graph(checkpointer, model, classify, state_schema, middleware, clauses, *, enable_plans=False):
 
     async def route(state):
         decision = await classify(state)
@@ -42,7 +42,14 @@ def build_graph(checkpointer, model, classify, state_schema, middleware, clauses
     )
     graph = StateGraph(state_schema)
     graph.add_node("route", route)
-    graph.add_edge(START, "route")
+    if enable_plans:
+        from app.agents.orchestrator import confirm_plan
+        graph.add_node("confirm_plan", confirm_plan)
+        graph.add_edge("confirm_plan", END)
+        graph.add_conditional_edges(START, lambda s: bool(s.get("draft")),
+                                    {True: "confirm_plan", False: "route"})
+    else:
+        graph.add_edge(START, "route")
     nodes = {
         "clause_workflow": clauses,
         "advisor": advisor, "chitchat": init_chitchat_agent(), "social": social_node,
